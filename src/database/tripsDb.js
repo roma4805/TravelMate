@@ -1,10 +1,39 @@
-// Dev 3 le remplace par la vraie version qui lit la base SQLite,
-// en gardant le même nom de fonction : getTrips(userEmail).
+import { getDb } from './db';
 
 export async function getTrips(userEmail) {
-  // Deux voyages d'exemple pour tester l'écran Accueil.
-  return [
-    { id: 1, userEmail, titre: 'Vacances à Agadir', pays: 'Maroc', dateDebut: '2027-02-10', dateFin: '2027-02-17', budget: 3000 },
-    { id: 2, userEmail, titre: 'Week-end à Paris', pays: 'France', dateDebut: '2027-04-01', dateFin: '2027-04-04', budget: 5000 },
-  ];
+  const db = await getDb();
+  return db.getAllAsync('SELECT * FROM trips WHERE userEmail = ? ORDER BY dateDebut', [userEmail]);
+}
+
+export async function getTripById(id) {
+  const db = await getDb();
+  return db.getFirstAsync('SELECT * FROM trips WHERE id = ?', [Number(id)]);
+}
+
+export async function addTrip(trip) {
+  const db = await getDb();
+  const result = await db.runAsync(
+    `INSERT INTO trips (userEmail, titre, pays, drapeau, dateDebut, dateFin, budget)
+     VALUES (?, ?, ?, ?, ?, ?, ?)`,
+    [trip.userEmail, trip.titre, trip.pays, trip.drapeau, trip.dateDebut, trip.dateFin, trip.budget],
+  );
+  return result.lastInsertRowId;
+}
+
+export async function updateTrip(trip) {
+  const db = await getDb();
+  await db.runAsync(
+    `UPDATE trips SET titre = ?, pays = ?, drapeau = ?, dateDebut = ?, dateFin = ?, budget = ?
+     WHERE id = ? AND userEmail = ?`,
+    [trip.titre, trip.pays, trip.drapeau, trip.dateDebut, trip.dateFin, trip.budget, trip.id, trip.userEmail],
+  );
+}
+
+export async function deleteTrip(id) {
+  const db = await getDb();
+  await db.withTransactionAsync(async () => {
+    await db.runAsync('DELETE FROM activities WHERE tripId = ?', [Number(id)]);
+    await db.runAsync('DELETE FROM expenses WHERE tripId = ?', [Number(id)]);
+    await db.runAsync('DELETE FROM trips WHERE id = ?', [Number(id)]);
+  });
 }
